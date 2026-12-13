@@ -1,0 +1,6 @@
+{
+  "name": "SMART MALL",
+  "description": "Shop Smart. Scan Fast. Skip the Queue. Smart shopping mall management with camera barcode scanning, smart trolleys, automated billing, and live queue control.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

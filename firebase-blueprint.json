@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "User": {
+      "title": "Buyer User",
+      "description": "Registered SMART MALL shopper profile with private contact details.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 3, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "mobile": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["buyer"] },
+        "activeTrolleyId": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "mobile", "email", "role", "createdAt"]
+    },
+    "Manager": {
+      "title": "Store Manager",
+      "description": "Authorized store manager record for inventory, orders, and queue administration.",
+      "type": "object",
+      "properties": {
+        "managerId": { "type": "string", "minLength": 3, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "department": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "enum": ["manager"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["managerId", "fullName", "department", "role", "createdAt"]
+    },
+    "Product": {
+      "title": "Catalog Product",
+      "description": "Store item with unique barcode, USD pricing, and live inventory count.",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "barcode": { "type": "string", "minLength": 3, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "priceUsd": { "type": "number" },
+        "weightGrams": { "type": "integer" },
+        "stockQty": { "type": "integer" },
+        "lowStockThreshold": { "type": "integer" },
+        "imageUrl": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["productId", "barcode", "name", "category", "priceUsd", "stockQty", "updatedAt"]
+    },
+    "Trolley": {
+      "title": "Smart Trolley",
+      "description": "Physical smart trolley unit identified by QR code and paired to a buyer.",
+      "type": "object",
+      "properties": {
+        "trolleyId": { "type": "string", "maxLength": 32 },
+        "qrCode": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["available", "reserved", "active", "maintenance"] },
+        "assignedUserId": { "type": "string", "maxLength": 128 },
+        "cartItems": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trolleyId", "qrCode", "status", "cartItems", "updatedAt"]
+    },
+    "SensorStatus": {
+      "title": "Trolley Sensor Telemetry",
+      "description": "Live battery, load-cell weight verification, and wheel lock state for a smart trolley.",
+      "type": "object",
+      "properties": {
+        "trolleyId": { "type": "string", "maxLength": 32 },
+        "batteryPct": { "type": "integer" },
+        "weightGrams": { "type": "integer" },
+        "expectedWeightGrams": { "type": "integer" },
+        "weightSynced": { "type": "boolean" },
+        "wheelLockState": { "type": "string", "enum": ["unlocked", "locked"] },
+        "lastHeartbeat": { "type": "string", "format": "date-time" }
+      },
+      "required": ["trolleyId", "batteryPct", "weightGrams", "expectedWeightGrams", "weightSynced", "wheelLockState", "lastHeartbeat"]
+    },
+    "Order": {
+      "title": "Customer Order",
+      "description": "Completed checkout order with itemized USD totals and counter token.",
+      "type": "object",
+      "properties": {
+        "orderId": { "type": "string", "maxLength": 64 },
+        "idempotencyKey": { "type": "string", "maxLength": 80 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 80 },
+        "trolleyId": { "type": "string", "maxLength": 32 },
+        "counterId": { "type": "string", "maxLength": 32 },
+        "queueToken": { "type": "string", "maxLength": 32 },
+        "items": { "type": "array" },
+        "subtotalUsd": { "type": "number" },
+        "taxUsd": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "paymentMethod": { "type": "string", "maxLength": 48 },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Pending"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orderId", "idempotencyKey", "userId", "trolleyId", "counterId", "queueToken", "items", "subtotalUsd", "taxUsd", "totalUsd", "paymentStatus", "createdAt"]
+    },
+    "ShoppingHistory": {
+      "title": "Buyer Shopping History",
+      "description": "Personal buyer purchase history entry storing actual date, time, and digital receipt.",
+      "type": "object",
+      "properties": {
+        "historyId": { "type": "string", "maxLength": 64 },
+        "orderId": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "shoppingDate": { "type": "string", "maxLength": 32 },
+        "shoppingTime": { "type": "string", "maxLength": 32 },
+        "items": { "type": "array" },
+        "subtotalUsd": { "type": "number" },
+        "taxUsd": { "type": "number" },
+        "totalUsd": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Pending"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["historyId", "orderId", "userId", "shoppingDate", "shoppingTime", "items", "totalUsd", "paymentStatus", "createdAt"]
+    },
+    "BillingCounter": {
+      "title": "Billing Counter",
+      "description": "Checkout lane state, active serving token, and queue depth.",
+      "type": "object",
+      "properties": {
+        "counterId": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["open", "busy", "closed"] },
+        "activeToken": { "type": "string", "maxLength": 32 },
+        "avgServiceMinutes": { "type": "integer" },
+        "queueLength": { "type": "integer" }
+      },
+      "required": ["counterId", "name", "status", "avgServiceMinutes", "queueLength"]
+    },
+    "QueueEntry": {
+      "title": "Queue Token Entry",
+      "description": "Live billing queue ticket assigned to a buyer and counter.",
+      "type": "object",
+      "properties": {
+        "tokenId": { "type": "string", "maxLength": 32 },
+        "orderId": { "type": "string", "maxLength": 64 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "buyerName": { "type": "string", "maxLength": 80 },
+        "trolleyId": { "type": "string", "maxLength": 32 },
+        "counterId": { "type": "string", "maxLength": 32 },
+        "position": { "type": "integer" },
+        "estimatedWaitMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["waiting", "serving", "completed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tokenId", "orderId", "userId", "trolleyId", "counterId", "position", "estimatedWaitMinutes", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private buyer accounts isolated by owner UID."
+    },
+    "/managers/{managerId}": {
+      "schema": { "$ref": "#/entities/Manager" },
+      "description": "Authorized store manager accounts."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Shared live store catalog managed by managers and readable by authenticated shoppers."
+    },
+    "/trolleys/{trolleyId}": {
+      "schema": { "$ref": "#/entities/Trolley" },
+      "description": "Physical smart trolleys paired to active shoppers."
+    },
+    "/sensor_status/{trolleyId}": {
+      "schema": { "$ref": "#/entities/SensorStatus" },
+      "description": "Live trolley sensor telemetry synchronized with cart items."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Verified checkout orders."
+    },
+    "/shopping_history/{historyId}": {
+      "schema": { "$ref": "#/entities/ShoppingHistory" },
+      "description": "Buyer personal purchase receipts and timestamps."
+    },
+    "/billing_counters/{counterId}": {
+      "schema": { "$ref": "#/entities/BillingCounter" },
+      "description": "Live checkout counter status and queue counts."
+    },
+    "/queue_management/{tokenId}": {
+      "schema": { "$ref": "#/entities/QueueEntry" },
+      "description": "Active billing queue tokens and estimated wait times."
+    }
+  }
+}

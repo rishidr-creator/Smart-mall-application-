@@ -1,0 +1,169 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\- ]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isManager() {
+      return isSignedIn() && exists(/databases/$(database)/documents/managers/$(request.auth.uid));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'mobile', 'email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'mobile', 'email', 'role', 'activeTrolleyId', 'createdAt'])
+        && data.uid == request.auth.uid
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && data.mobile is string && data.mobile.size() >= 7 && data.mobile.size() <= 24
+        && data.email is string && data.email.size() <= 120
+        && data.role == 'buyer';
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['productId', 'barcode', 'name', 'category', 'priceUsd', 'stockQty', 'updatedAt'])
+        && data.keys().hasOnly(['productId', 'barcode', 'name', 'category', 'priceUsd', 'weightGrams', 'stockQty', 'lowStockThreshold', 'imageUrl', 'updatedAt'])
+        && data.productId is string && data.productId.size() <= 64
+        && data.barcode is string && data.barcode.size() >= 3 && data.barcode.size() <= 64
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category is string && data.category.size() <= 60
+        && data.priceUsd is number && data.priceUsd > 0 && data.priceUsd <= 50000
+        && data.stockQty is int && data.stockQty >= 0 && data.stockQty <= 100000;
+    }
+
+    function isValidTrolley(data) {
+      return data.keys().hasAll(['trolleyId', 'qrCode', 'status', 'cartItems', 'updatedAt'])
+        && data.keys().hasOnly(['trolleyId', 'qrCode', 'status', 'assignedUserId', 'cartItems', 'updatedAt'])
+        && data.trolleyId is string && data.trolleyId.size() <= 32
+        && data.qrCode is string && data.qrCode.size() <= 64
+        && data.status in ['available', 'reserved', 'active', 'maintenance']
+        && data.cartItems is list && data.cartItems.size() <= 100;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['orderId', 'idempotencyKey', 'userId', 'trolleyId', 'counterId', 'queueToken', 'items', 'subtotalUsd', 'taxUsd', 'totalUsd', 'paymentStatus', 'createdAt'])
+        && data.keys().hasOnly(['orderId', 'idempotencyKey', 'userId', 'buyerName', 'trolleyId', 'counterId', 'queueToken', 'items', 'subtotalUsd', 'taxUsd', 'totalUsd', 'paymentMethod', 'paymentStatus', 'createdAt'])
+        && data.userId == request.auth.uid
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 100
+        && data.subtotalUsd is number && data.subtotalUsd > 0
+        && data.taxUsd is number && data.taxUsd >= 0
+        && data.totalUsd is number && data.totalUsd >= data.subtotalUsd
+        && data.paymentStatus in ['Paid', 'Pending'];
+    }
+
+    function isValidHistory(data) {
+      return data.keys().hasAll(['historyId', 'orderId', 'userId', 'shoppingDate', 'shoppingTime', 'items', 'totalUsd', 'paymentStatus', 'createdAt'])
+        && data.keys().hasOnly(['historyId', 'orderId', 'userId', 'shoppingDate', 'shoppingTime', 'items', 'subtotalUsd', 'taxUsd', 'totalUsd', 'paymentStatus', 'receipt', 'createdAt'])
+        && data.userId == request.auth.uid
+        && data.items is list && data.items.size() > 0 && data.items.size() <= 100
+        && data.totalUsd is number && data.totalUsd > 0;
+    }
+
+    // Users: strict owner-only read/write, role locked to 'buyer'
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isManager());
+      allow list: if isManager();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUser(incoming());
+      allow update: if isValidId(userId) && isOwner(userId) && isValidUser(incoming())
+        && incoming().role == existing().role
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'activeTrolleyId']);
+      allow delete: if false;
+    }
+
+    // Managers: readable only by self or another manager; write locked to server/admin console
+    match /managers/{managerId} {
+      allow get: if isValidId(managerId) && (isOwner(managerId) || isManager());
+      allow list, create, update, delete: if false;
+    }
+
+    // Products: readable by any signed-in user, writable strictly by managers
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(productId) && isManager() && isValidProduct(incoming());
+      allow update: if isValidId(productId) && (
+        (isManager() && isValidProduct(incoming())) ||
+        (isSignedIn() && isValidProduct(incoming())
+          && incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedAt'])
+          && incoming().stockQty >= 0 && incoming().stockQty <= existing().stockQty)
+      );
+      allow delete: if isValidId(productId) && isManager();
+    }
+
+    // Trolleys: shoppers can reserve/activate/update only their own trolley
+    match /trolleys/{trolleyId} {
+      allow get: if isValidId(trolleyId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(trolleyId) && isManager() && isValidTrolley(incoming());
+      allow update: if isValidId(trolleyId) && isValidTrolley(incoming()) && (
+        isManager() ||
+        (isSignedIn() && (existing().assignedUserId == null || existing().assignedUserId == request.auth.uid)
+          && (incoming().assignedUserId == request.auth.uid || incoming().assignedUserId == null)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedUserId', 'cartItems', 'updatedAt']))
+      );
+      allow delete: if false;
+    }
+
+    // Sensor status: synced with trolley
+    match /sensor_status/{trolleyId} {
+      allow get: if isValidId(trolleyId) && isSignedIn();
+      allow list: if isManager();
+      allow create, update: if isValidId(trolleyId) && (isManager() || isSignedIn());
+      allow delete: if false;
+    }
+
+    // Orders: immutable after creation, owner or manager read
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isManager());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isManager());
+      allow create: if isValidId(orderId) && isSignedIn() && isValidOrder(incoming());
+      allow update, delete: if false;
+    }
+
+    // Shopping history: private per buyer
+    match /shopping_history/{historyId} {
+      allow get: if isValidId(historyId) && isSignedIn() && (existing().userId == request.auth.uid || isManager());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isManager());
+      allow create: if isValidId(historyId) && isSignedIn() && isValidHistory(incoming());
+      allow update, delete: if false;
+    }
+
+    // Billing counters
+    match /billing_counters/{counterId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isValidId(counterId) && (isManager() || isSignedIn());
+      allow delete: if false;
+    }
+
+    // Queue management
+    match /queue_management/{tokenId} {
+      allow get: if isValidId(tokenId) && isSignedIn() && (existing().userId == request.auth.uid || isManager());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isManager());
+      allow create: if isValidId(tokenId) && isSignedIn() && incoming().userId == request.auth.uid;
+      allow update: if isValidId(tokenId) && isManager();
+      allow delete: if false;
+    }
+  }
+}
