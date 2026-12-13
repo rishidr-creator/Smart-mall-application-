@@ -42,7 +42,6 @@ export function WelcomeAuthPage({
 
   // Manager Sign In & Account Creation state
   const [managerInitialized, setManagerInitialized] = useState(true);
-  const [managerEnvConfigured, setManagerEnvConfigured] = useState(false);
   const [managerMode, setManagerMode] = useState<'signin' | 'create'>('signin');
   const [managerId, setManagerId] = useState('');
   const [managerName, setManagerName] = useState('');
@@ -57,8 +56,7 @@ export function WelcomeAuthPage({
       .getManagerBootstrapStatus()
       .then((res) => {
         setManagerInitialized(res.initialized);
-        setManagerEnvConfigured(res.envConfigured);
-        if (!res.initialized && !res.envConfigured) {
+        if (!res.initialized) {
           setManagerMode('create');
         }
       })
@@ -132,7 +130,7 @@ export function WelcomeAuthPage({
     setError(null);
     setLoading(true);
     try {
-      if (managerMode === 'create' || (!managerInitialized && !managerEnvConfigured)) {
+      if (managerMode === 'create' || !managerInitialized) {
         const res = await mallApi.registerManager({
           managerId,
           fullName: managerName,
@@ -335,7 +333,7 @@ export function WelcomeAuthPage({
                     required
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder="you@example.com or +15551234567"
+                    placeholder="Enter your mobile number or email"
                     className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -401,7 +399,7 @@ export function WelcomeAuthPage({
                   required
                   value={resetEmail}
                   onChange={(e) => setResetEmail(e.target.value)}
-                  placeholder="you@example.com"
+                  placeholder="Enter your registered email"
                   className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -413,7 +411,7 @@ export function WelcomeAuthPage({
                   required
                   value={resetMobile}
                   onChange={(e) => setResetMobile(e.target.value)}
-                  placeholder="+15551234567"
+                  placeholder="Enter your registered mobile number"
                   className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -462,7 +460,7 @@ export function WelcomeAuthPage({
                     required
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
-                    placeholder="Alex Morgan"
+                    placeholder="Enter your full name"
                     className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -478,7 +476,7 @@ export function WelcomeAuthPage({
                       required
                       value={regMobile}
                       onChange={(e) => setRegMobile(e.target.value)}
-                      placeholder="+15551234567"
+                      placeholder="Enter mobile number"
                       className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -492,7 +490,7 @@ export function WelcomeAuthPage({
                       required
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="alex@example.com"
+                      placeholder="Enter email address"
                       className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-3 text-sm text-slate-900 focus:border-blue-600 focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -547,7 +545,7 @@ export function WelcomeAuthPage({
                     setManagerMode('signin');
                     setError(null);
                   }}
-                  disabled={!managerInitialized && !managerEnvConfigured}
+                  disabled={!managerInitialized}
                   className={`rounded-lg px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap disabled:opacity-45 ${
                     managerMode === 'signin'
                       ? 'bg-white text-navy-900 shadow-sm'
@@ -572,13 +570,13 @@ export function WelcomeAuthPage({
                 </button>
               </div>
 
-              {!managerInitialized && !managerEnvConfigured ? (
+              {!managerInitialized ? (
                 <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 p-3.5 text-xs text-navy-900 flex items-start gap-2.5">
                   <ShieldCheck className="w-4 h-4 text-cyan-700 shrink-0 mt-0.5" />
                   <div>
-                    <p className="font-semibold">First-Run Manager Setup</p>
+                    <p className="font-semibold">Create Primary Manager Account</p>
                     <p className="text-slate-600 mt-0.5">
-                      No manager account is registered yet. Create your primary Manager ID and password to unlock the Manager Console.
+                      No manager account exists yet. Register the first Manager ID and password to manage inventory and store operations.
                     </p>
                   </div>
                 </div>
@@ -610,8 +608,8 @@ export function WelcomeAuthPage({
                     required
                     value={managerId}
                     onChange={(e) => setManagerId(e.target.value.toUpperCase())}
-                    placeholder={managerMode === 'create' ? 'MGR-002' : 'MGR-001'}
-                    className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm font-mono uppercase text-slate-900 focus:border-navy-900 focus:bg-white focus:outline-none"
+                    placeholder="Enter Manager ID"
+                    className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm font-mono uppercase text-slate-900 placeholder:font-sans focus:border-navy-900 focus:bg-white focus:outline-none"
                   />
                 </div>
               </div>
@@ -625,7 +623,7 @@ export function WelcomeAuthPage({
                       required
                       value={managerName}
                       onChange={(e) => setManagerName(e.target.value)}
-                      placeholder="Jordan Vance"
+                      placeholder="Enter full name"
                       className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-navy-900 focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -654,7 +652,7 @@ export function WelcomeAuthPage({
                       minLength={6}
                       value={managerPassword}
                       onChange={(e) => setManagerPassword(e.target.value)}
-                      placeholder="Min 6 characters"
+                      placeholder="Enter password"
                       className="w-full min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 focus:border-navy-900 focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -676,37 +674,33 @@ export function WelcomeAuthPage({
                 )}
               </div>
 
-              {managerMode === 'create' && (managerInitialized || managerEnvConfigured) && (
+              {managerMode === 'create' && managerInitialized && (
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-3">
-                  <p className="text-xs font-bold text-navy-900">
-                    {managerInitialized ? 'Existing Manager Authorization' : 'Store Manager Passcode Authorization'}
-                  </p>
-                  <div className={`grid grid-cols-1 ${managerInitialized ? 'sm:grid-cols-2' : ''} gap-2.5`}>
-                    {managerInitialized && (
-                      <div>
-                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                          Authorizing Manager ID
-                        </label>
-                        <input
-                          type="text"
-                          required={!managerEnvConfigured}
-                          value={authManagerId}
-                          onChange={(e) => setAuthManagerId(e.target.value.toUpperCase())}
-                          placeholder="MGR-001"
-                          className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono uppercase text-slate-900 focus:border-navy-900 focus:outline-none"
-                        />
-                      </div>
-                    )}
+                  <p className="text-xs font-bold text-navy-900">Existing Manager Authorization</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                        {managerInitialized ? 'Authorizing Password' : 'Manager Initial Passcode'}
+                        Authorizing Manager ID
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={authManagerId}
+                        onChange={(e) => setAuthManagerId(e.target.value.toUpperCase())}
+                        placeholder="Manager ID"
+                        className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-mono uppercase text-slate-900 placeholder:font-sans focus:border-navy-900 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                        Authorizing Password
                       </label>
                       <input
                         type="password"
                         required
                         value={authManagerPassword}
                         onChange={(e) => setAuthManagerPassword(e.target.value)}
-                        placeholder={managerInitialized ? 'Manager password' : 'Enter configured store passcode'}
+                        placeholder="Manager password"
                         className="w-full min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-navy-900 focus:outline-none"
                       />
                     </div>
@@ -722,9 +716,7 @@ export function WelcomeAuthPage({
                 {loading
                   ? 'Verifying...'
                   : managerMode === 'create'
-                    ? !managerInitialized && !managerEnvConfigured
-                      ? 'Initialize & Sign In as Manager'
-                      : 'Create Manager Account & Sign In'
+                    ? 'Create Manager Account & Sign In'
                     : 'Manager Sign In'}
                 <ArrowRight className="w-4 h-4 text-cyan-400" />
               </button>

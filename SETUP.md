@@ -10,7 +10,7 @@
    ```bash
    npm run dev
    ```
-3. On first visit to the **Manager** portal, complete the one-time **First-Run Manager Setup** form (or set `MANAGER_INITIAL_PASSCODE` in your environment secrets) to claim your Manager ID and password.
+3. On first visit to the **Manager** portal, create your primary Manager ID and password directly using **Create Manager Account**.
 
 ## 2. Connecting Your Own Firebase Project (Optional)
 

@@ -75,23 +75,8 @@ export const mallApi = {
     });
   },
 
-  async getManagerBootstrapStatus(): Promise<{ initialized: boolean; envConfigured: boolean }> {
-    return apiRequest<{ initialized: boolean; envConfigured: boolean }>('/api/auth/manager/bootstrap-status');
-  },
-
-  async bootstrapManager(payload: {
-    managerId: string;
-    fullName: string;
-    department: string;
-    password: string;
-    confirmPassword: string;
-  }): Promise<{ token: string; user: ManagerUser }> {
-    const data = await apiRequest<{ token: string; user: ManagerUser }>('/api/auth/manager/bootstrap', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    });
-    setAuthToken(data.token);
-    return data;
+  async getManagerBootstrapStatus(): Promise<{ initialized: boolean }> {
+    return apiRequest<{ initialized: boolean }>('/api/auth/manager/bootstrap-status');
   },
 
   async registerManager(payload: {

@@ -211,92 +211,33 @@ app.post('/api/auth/buyer/reset-password', (req, res) => {
   }
 });
 
-// Manager bootstrap status check (first-run setup vs normal sign-in)
+// Manager initialization check (first-run account creation vs normal sign-in)
 app.get('/api/auth/manager/bootstrap-status', (_req, res) => {
   const count = (sqlite.prepare('SELECT COUNT(*) as cnt FROM managers').get() as { cnt: number }).cnt;
-  const envPasscode = (process.env.MANAGER_INITIAL_PASSCODE || '').trim();
   res.json({
     initialized: count > 0,
-    envConfigured: envPasscode.length > 0,
   });
 });
 
-// One-time first-run manager setup (locks itself once claimed or when env passcode is configured)
-app.post('/api/auth/manager/bootstrap', (req, res) => {
-  try {
-    const envPasscode = (process.env.MANAGER_INITIAL_PASSCODE || '').trim();
-    const count = (sqlite.prepare('SELECT COUNT(*) as cnt FROM managers').get() as { cnt: number }).cnt;
-    if (count > 0 || envPasscode.length > 0) {
-      res.status(403).json({ error: 'Manager access has already been initialized. Please sign in.' });
-      return;
-    }
-
-    const managerId = sanitizeString(req.body?.managerId, 32).toUpperCase();
-    const fullName = sanitizeString(req.body?.fullName, 80);
-    const department = sanitizeString(req.body?.department, 60) || 'Store Operations';
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    const confirmPassword = typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : '';
-
-    if (!/^[A-Z0-9\-_]{3,24}$/.test(managerId)) {
-      res.status(400).json({ error: 'Manager ID must be 3–24 alphanumeric characters (e.g. MGR-001).' });
-      return;
-    }
-    if (fullName.length < 2) {
-      res.status(400).json({ error: 'Please enter the manager full name.' });
-      return;
-    }
-    if (password.length < 6 || password.length > 128) {
-      res.status(400).json({ error: 'Password must be between 6 and 128 characters.' });
-      return;
-    }
-    if (password !== confirmPassword) {
-      res.status(400).json({ error: 'Passwords do not match.' });
-      return;
-    }
-
-    const createdAt = new Date().toISOString();
-    const passwordHash = hashPassword(password);
-    sqlite
-      .prepare('INSERT INTO managers (managerId, fullName, department, passwordHash, role, createdAt) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(managerId, fullName, department, passwordHash, 'manager', createdAt);
-
-    const manager = getManagerById(managerId);
-    const token = createSession(managerId, 'manager');
-    res.status(201).json({ token, user: manager });
-  } catch (err) {
-    res.status(500).json({ error: err instanceof Error ? err.message : 'Manager setup failed.' });
-  }
-});
-
-// Manager account creation (first-run directly, or authorized by existing manager / env passcode)
+// Manager account creation (first-run directly, or authorized by an existing registered manager)
 app.post('/api/auth/manager/register', (req, res) => {
   try {
-    const envPasscode = (process.env.MANAGER_INITIAL_PASSCODE || '').trim();
     const count = (sqlite.prepare('SELECT COUNT(*) as cnt FROM managers').get() as { cnt: number }).cnt;
-    const isFirstRun = count === 0 && envPasscode.length === 0;
+    const isFirstRun = count === 0;
 
     if (!isFirstRun) {
       const authManagerId = sanitizeString(req.body?.authorizingManagerId, 32).toUpperCase();
       const authPassword = typeof req.body?.authorizingPassword === 'string' ? req.body.authorizingPassword : '';
 
-      if (!authPassword) {
+      if (!authManagerId || !authPassword) {
         res.status(403).json({
           error: 'Existing manager authorization is required to create a new manager account.',
         });
         return;
       }
 
-      const envMatch =
-        envPasscode.length > 0 &&
-        Buffer.byteLength(authPassword) === Buffer.byteLength(envPasscode) &&
-        crypto.timingSafeEqual(Buffer.from(authPassword), Buffer.from(envPasscode));
-
-      const authRow = authManagerId
-        ? (sqlite.prepare('SELECT * FROM managers WHERE managerId = ?').get(authManagerId) as any)
-        : null;
-      const dbMatch = Boolean(authRow && verifyPassword(authPassword, authRow.passwordHash));
-
-      if (!envMatch && !dbMatch) {
+      const authRow = sqlite.prepare('SELECT * FROM managers WHERE managerId = ?').get(authManagerId) as any;
+      if (!authRow || !verifyPassword(authPassword, authRow.passwordHash)) {
         res.status(403).json({
           error: 'Invalid authorizing Manager ID or password. New manager accounts must be approved by an existing manager.',
         });
@@ -311,7 +252,7 @@ app.post('/api/auth/manager/register', (req, res) => {
     const confirmPassword = typeof req.body?.confirmPassword === 'string' ? req.body.confirmPassword : '';
 
     if (!/^[A-Z0-9\-_]{3,24}$/.test(managerId)) {
-      res.status(400).json({ error: 'Manager ID must be 3–24 alphanumeric characters (e.g. MGR-002).' });
+      res.status(400).json({ error: 'Manager ID must be 3–24 alphanumeric characters.' });
       return;
     }
     if (fullName.length < 2) {
@@ -358,21 +299,7 @@ app.post('/api/auth/manager/login', (req, res) => {
       return;
     }
 
-    const envPasscode = (process.env.MANAGER_INITIAL_PASSCODE || '').trim();
     const row = sqlite.prepare('SELECT * FROM managers WHERE managerId = ?').get(managerId) as any;
-
-    if (envPasscode && password === envPasscode) {
-      if (!row) {
-        const createdAt = new Date().toISOString();
-        sqlite
-          .prepare('INSERT INTO managers (managerId, fullName, department, passwordHash, role, createdAt) VALUES (?, ?, ?, ?, ?, ?)')
-          .run(managerId, 'Store Manager', 'Operations', hashPassword(password), 'manager', createdAt);
-      }
-      const manager = getManagerById(managerId);
-      const token = createSession(managerId, 'manager');
-      res.json({ token, user: manager });
-      return;
-    }
 
     if (!row || !verifyPassword(password, row.passwordHash)) {
       res.status(401).json({ error: 'Invalid Manager ID or password.' });

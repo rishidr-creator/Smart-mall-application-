@@ -476,7 +476,7 @@ export function ManagerDashboard({ manager, onLogout }: ManagerDashboardProps) {
                 mode="barcode"
                 title="Manager Barcode Scanner"
                 subtitle="Scan an existing product to edit stock, or scan an unregistered barcode to auto-open the registration form."
-                placeholder="Enter any barcode (try an unregistered code like 9998887776661)"
+                placeholder="Scan or enter product barcode"
                 onDetected={(code) => void handleManagerBarcodeScan(code)}
               />
             )}
@@ -876,8 +876,8 @@ export function ManagerDashboard({ manager, onLogout }: ManagerDashboardProps) {
                     required
                     value={newMgrId}
                     onChange={(e) => setNewMgrId(e.target.value.toUpperCase())}
-                    placeholder="MGR-002"
-                    className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono uppercase text-slate-900 focus:border-navy-900 focus:bg-white focus:outline-none"
+                    placeholder="Enter Manager ID"
+                    className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm font-mono uppercase text-slate-900 placeholder:font-sans focus:border-navy-900 focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -889,7 +889,7 @@ export function ManagerDashboard({ manager, onLogout }: ManagerDashboardProps) {
                       required
                       value={newMgrName}
                       onChange={(e) => setNewMgrName(e.target.value)}
-                      placeholder="Taylor Reed"
+                      placeholder="Enter manager full name"
                       className="w-full min-h-[42px] rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-sm text-slate-900 focus:border-navy-900 focus:bg-white focus:outline-none"
                     />
                   </div>
